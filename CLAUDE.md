@@ -144,6 +144,27 @@ Phase 1 완성을 위해 추가 예정: TestStep, Recording (녹화 데이터), 
 - **단계적 구현**: 동작 확인 → 다음 단계
 - **모델 최소 시작**: 필요해질 때 추가
 
+## 커밋 컨벤션
+
+```
+<type>: <무엇을 했는지>
+```
+
+| type | 용도 |
+|---|---|
+| `feat` | 새 기능 추가 |
+| `fix` | 버그 수정 |
+| `refactor` | 기능 변경 없는 코드 개선 |
+| `chore` | 설정, 패키지, 문서 등 기타 |
+
+**예시**
+```
+feat: TestCase 전체 CRUD API 추가
+fix: CORS DELETE 메서드 누락 수정
+refactor: server.ts 라우터 plugin 패턴으로 분리
+chore: CHANGES.md 업데이트
+```
+
 ## 사용자 컨텍스트
 
 - IT 회사 Team Leader, 10년차
