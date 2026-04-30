@@ -1,0 +1,165 @@
+# 진행 상황
+
+---
+
+## 다음 세션 컨텍스트 (2026-05-01 기준)
+
+> 이 섹션은 매 세션 종료 시 업데이트. 다음 세션 시작 시 여기부터 읽으면 됨.
+
+### 현재 완료된 Phase
+- **Phase 1 MVP 거의 완성**: 프로젝트·케이스 CRUD / Chrome Extension 녹화 / Playwright 재실행 / 결과 기록
+
+### 알려진 이슈
+- **RequireJS 오류**: 대상 사이트(`uniflow.unipost.co.kr`) 강력 새로고침 시 `requirejs.onError TypeError: Cannot read properties of undefined (reading 'defaults')` 발생. Playwright가 캐시 없는 새 컨텍스트로 시작하기 때문. → Persistent Context 도입으로 해결 예정
+- **Playwright 셀렉터 불안정**: 녹화된 CSS path 셀렉터가 재실행 시 요소를 못 찾는 경우 있음. `data-testid` 기반 셀렉터가 아닌 경우 취약
+
+### 다음 작업 후보
+
+#### 단기 (Phase 1 마무리)
+1. **Persistent Browser Context** — 로그인 세션·캐시 유지, RequireJS 오류 해결
+2. **셀렉터 안정성 개선** — 녹화 시 fallback 셀렉터 다중 저장, 재실행 시 순차 시도
+
+#### 중기 (Phase 2)
+3. **사용자 인증** — JWT 기반, PM / Developer 역할 분리
+4. **대시보드** — 프로젝트별 PASS/FAIL 추이, 최근 실패 목록
+
+#### 장기 (Phase 3)
+5. **MCP 서버 노출** — Claude Code/Desktop에서 API 호출 가능
+6. **자연어 → 시나리오 변환** — Claude API 연동
+
+### 서버 실행 방법
+```bash
+docker compose up -d                  # DB
+cd backend && npm run dev             # 백엔드 :3001
+cd frontend && npm run dev            # 프론트 :5173
+```
+
+---
+
+## 2026-04-28 — Session 1: 로컬 개발 환경 구축
+
+### 한 일
+
+- [x] 프로젝트 비전 / Phase 설계
+- [x] 기술 스택 결정
+- [x] Docker Compose + PostgreSQL 16 구성
+- [x] 백엔드 부트스트랩 (Fastify + Prisma 7)
+- [x] 프론트엔드 부트스트랩 (Vite + React + TanStack Query)
+- [x] 최소 모델(Project, TestCase) 마이그레이션
+- [x] Project CRUD 일부 구현 (목록, 생성)
+- [x] 프론트 ↔ 백엔드 ↔ DB 연결 확인
+
+### 막혔던 곳
+
+- Prisma 7 신규 변경사항 (schema에서 url 분리, adapter 필수, output 경로)
+- macOS ESM에서 import 경로에 `.js` 확장자 필요
+
+### 방향 결정
+
+- Sheet/Claude Code 단독 운영 검토 → **기각** (녹화 요건 / 자동화 수준 미달)
+- **별도 시스템 구축으로 확정**. 향후 API를 Claude가 호출하는 형태로 진화
+
+---
+
+## 2026-04-30 — Session 2: 본체 기능 확장
+
+### 한 일
+
+- [x] 데이터 모델 확장
+  - `TestStep`: order, actionType, target, value
+  - `Recording`: JSON 원본 저장
+  - `TestRun`: 실행 회차
+  - `TestRunResult`: PASS/FAIL/BLOCKED/SKIPPED
+  - `User`: PM/Developer 역할 구분
+  - Priority, ActionType, RunStatus, UserRole enum
+- [x] Prisma migration 적용 (`20260430131817_session2_expand_models`)
+- [x] 백엔드 라우터 분리 (Fastify plugin 패턴)
+  - `src/routes/projects.ts` — Project 전체 CRUD
+  - `src/routes/testCases.ts` — TestCase 전체 CRUD
+  - `src/routes/testRuns.ts` — TestRun 생성/조회, Result 업데이트
+- [x] Zod 입력 검증 + 일관된 에러 응답 (`src/lib/errors.ts`)
+- [x] 프론트 React Router 도입
+  - `/projects` → 프로젝트 목록/생성/삭제
+  - `/projects/:id` → 프로젝트 상세 + 테스트 케이스 CRUD
+  - `/projects/:id/cases/:caseId` → 테스트 케이스 상세 + 스텝 목록
+
+### API 엔드포인트 현황
+
+| Method | Path | 설명 |
+|---|---|---|
+| GET | /health | 서버 상태 |
+| GET | /api/projects | 프로젝트 목록 |
+| POST | /api/projects | 프로젝트 생성 |
+| GET | /api/projects/:id | 프로젝트 상세 |
+| PUT | /api/projects/:id | 프로젝트 수정 |
+| DELETE | /api/projects/:id | 프로젝트 삭제 |
+| GET | /api/projects/:id/cases | 테스트 케이스 목록 |
+| POST | /api/projects/:id/cases | 테스트 케이스 생성 |
+| GET | /api/projects/:id/cases/:caseId | 테스트 케이스 상세 |
+| PUT | /api/projects/:id/cases/:caseId | 테스트 케이스 수정 |
+| DELETE | /api/projects/:id/cases/:caseId | 테스트 케이스 삭제 |
+| GET | /api/projects/:id/runs | 실행 목록 |
+| POST | /api/projects/:id/runs | 실행 생성 |
+| GET | /api/projects/:id/runs/:runId | 실행 상세 |
+| PATCH | /api/projects/:id/runs/:runId/results/:resultId | 결과 업데이트 |
+
+| GET | /api/projects/:id/cases/:caseId/recordings | 녹화 목록 |
+| POST | /api/projects/:id/cases/:caseId/recordings | 녹화 저장 |
+| DELETE | /api/projects/:id/cases/:caseId/recordings/:id | 녹화 삭제 |
+
+---
+
+## 2026-04-30 — Session 4: Playwright 재실행 엔진
+
+### 한 일
+
+- [x] Playwright 설치 + Chromium 브라우저 설치
+- [x] `src/services/runner.ts` — 녹화 액션을 Playwright 명령으로 변환·실행
+  - NAVIGATE → `page.goto()`
+  - CLICK → `page.locator().click()`
+  - INPUT → `page.locator().fill()`
+  - SELECT → `page.locator().selectOption()`
+  - SCROLL / WAIT 지원
+- [x] TestRun 비동기 실행 (HTTP 응답을 막지 않고 백그라운드 실행)
+- [x] TestRun 상태 필드 추가 (`RUNNING` / `DONE`) + migration
+- [x] 프론트 ProjectDetailPage — 케이스 선택(체크박스) + 전체/선택 실행 버튼
+- [x] 프론트 TestRunDetailPage — 실행 중 2초마다 자동 폴링, 결과(PASS/FAIL/SKIPPED) 표시
+
+---
+
+## Session 3 (완료): 녹화 기능 (핵심)
+
+### 목표
+
+- Chrome Extension 프로토타입 (녹화 캡처)
+- 녹화 데이터를 백엔드로 전송 → `Recording` 저장
+- 시스템에서 녹화 조회 / 시나리오로 변환
+
+### 검토할 것
+
+- Chrome Extension manifest v3 구조
+- 어떤 액션을 캡처할지 (click, input, navigate, wait, ...)
+- 셀렉터 전략 (id > data-testid > xpath fallback)
+- 보안 (어느 도메인에서 녹화 허용할지)
+
+---
+
+## Session 4 (예정): 재실행 엔진
+
+### 목표
+
+- 저장된 시나리오를 Playwright로 재실행
+- 백엔드에서 Playwright 인스턴스 관리
+- 실행 결과를 `TestRun`/`TestRunResult`로 기록
+
+---
+
+## Phase 3 (먼 미래): AI 클라이언트 연동
+
+### 목표
+
+- 시스템 API를 MCP 서버로 노출
+- Claude (Code/Desktop)에서 시스템 조작 가능
+  - "TC-001 실행해줘"
+  - "최근 fail 많은 시나리오 알려줘"
+- 백엔드에서 Claude API 호출 (자연어 ↔ 시나리오 변환 보조)

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>E2E Test Recorder</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui; width: 320px; padding: 16px; background: #fff; }
+
+    h1 { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+
+    select, button { width: 100%; padding: 7px 10px; font-size: 13px; border-radius: 4px; border: 1px solid #ccc; }
+    select { margin-bottom: 8px; background: #fff; }
+
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    .row button { flex: 1; }
+
+    button { cursor: pointer; background: #f5f5f5; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button.primary { background: #0066ff; color: #fff; border-color: #0066ff; }
+    button.danger  { background: #e00; color: #fff; border-color: #e00; }
+    button.success { background: #090; color: #fff; border-color: #090; }
+
+    .status { margin-top: 12px; padding: 8px 10px; border-radius: 4px; font-size: 12px; background: #f5f5f5; }
+    .status.recording { background: #fff0f0; color: #c00; }
+    .status.done      { background: #f0fff0; color: #060; }
+
+    .actions { margin-top: 10px; max-height: 180px; overflow-y: auto; font-size: 11px; }
+    .action-item { padding: 4px 0; border-bottom: 1px solid #eee; display: flex; gap: 6px; }
+    .badge { display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: bold; min-width: 56px; text-align: center; }
+    .NAVIGATE { background: #e8f0ff; color: #036; }
+    .CLICK    { background: #fff0cc; color: #830; }
+    .INPUT    { background: #e8ffe8; color: #050; }
+    .SELECT   { background: #f0e8ff; color: #508; }
+
+    .error { color: red; font-size: 12px; margin-top: 8px; }
+    label { font-size: 12px; color: #666; display: block; margin-bottom: 3px; }
+  </style>
+</head>
+<body>
+  <h1>E2E Test Recorder</h1>
+
+  <div id="setup">
+    <label>프로젝트</label>
+    <select id="project-select"><option value="">— 프로젝트 선택 —</option></select>
+    <label>테스트 케이스</label>
+    <select id="case-select" disabled><option value="">— 테스트 케이스 선택 —</option></select>
+    <div class="row">
+      <button id="start-btn" class="primary" disabled>녹화 시작</button>
+    </div>
+  </div>
+
+  <div id="recording-ui" style="display:none">
+    <div class="status recording" id="rec-status">🔴 녹화 중 — <span id="action-count">0</span>개 액션</div>
+    <div class="actions" id="action-list"></div>
+    <div class="row">
+      <button id="stop-btn" class="danger">녹화 중지</button>
+    </div>
+  </div>
+
+  <div id="done-ui" style="display:none">
+    <div class="status done" id="done-status">✅ 녹화 완료 — <span id="done-count">0</span>개 액션</div>
+    <div class="actions" id="done-action-list"></div>
+    <div class="row">
+      <button id="save-btn" class="success">저장</button>
+      <button id="discard-btn">버리기</button>
+    </div>
+  </div>
+
+  <div id="error-msg" class="error"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  testCases   TestCase[]
+  testRuns    TestRun[]
+}
+
+model TestCase {
+  id             String          @id @default(cuid())
+  title          String
+  precondition   String?
+  expectedResult String?
+  priority       Priority        @default(MEDIUM)
+  projectId      String
+  project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  steps          TestStep[]
+  recordings     Recording[]
+  testRunResults TestRunResult[]
+}
+
+model TestStep {
+  id         String     @id @default(cuid())
+  order      Int
+  actionType ActionType
+  target     String?
+  value      String?
+  testCaseId String
+  testCase   TestCase   @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  createdAt  DateTime   @default(now())
+}
+
+model Recording {
+  id         String   @id @default(cuid())
+  data       Json
+  testCaseId String
+  testCase   TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+model TestRun {
+  id          String        @id @default(cuid())
+  status      TestRunStatus @default(RUNNING)
+  projectId   String
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdAt   DateTime      @default(now())
+  completedAt DateTime?
+  results     TestRunResult[]
+}
+
+model TestRunResult {
+  id         String    @id @default(cuid())
+  status     RunStatus @default(SKIPPED)
+  log        String?
+  testRunId  String
+  testRun    TestRun   @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCaseId String
+  testCase   TestCase  @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  createdAt  DateTime  @default(now())
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  role      UserRole @default(DEVELOPER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ActionType {
+  CLICK
+  INPUT
+  NAVIGATE
+  WAIT
+  SELECT
+  SCROLL
+  ASSERT
+}
+
+enum RunStatus {
+  PASS
+  FAIL
+  BLOCKED
+  SKIPPED
+}
+
+enum UserRole {
+  PM
+  DEVELOPER
+}
+
+enum TestRunStatus {
+  RUNNING
+  DONE
+  CANCELLED
+}
