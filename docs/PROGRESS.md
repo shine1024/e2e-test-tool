@@ -2,30 +2,21 @@
 
 ---
 
-## 다음 세션 컨텍스트 (2026-05-01 기준)
+## 다음 세션 컨텍스트 (2026-05-07 기준)
 
 > 이 섹션은 매 세션 종료 시 업데이트. 다음 세션 시작 시 여기부터 읽으면 됨.
 
 ### 현재 완료된 Phase
-- **Phase 1 MVP 거의 완성**: 프로젝트·케이스 CRUD / Chrome Extension 녹화 / Playwright 재실행 / 결과 기록
+- **Phase 1 완성**: 프로젝트·케이스 CRUD / Chrome Extension 녹화 / Playwright 재실행 / 결과 기록 / Persistent Browser Context / 셀렉터 fallback
+- **Phase 2 완성**: 사용자 인증(JWT) / 대시보드 / 리뷰·승인 워크플로우
 
 ### 알려진 이슈
-- **RequireJS 오류**: 대상 사이트(`uniflow.unipost.co.kr`) 강력 새로고침 시 `requirejs.onError TypeError: Cannot read properties of undefined (reading 'defaults')` 발생. Playwright가 캐시 없는 새 컨텍스트로 시작하기 때문. → Persistent Context 도입으로 해결 예정
-- **Playwright 셀렉터 불안정**: 녹화된 CSS path 셀렉터가 재실행 시 요소를 못 찾는 경우 있음. `data-testid` 기반 셀렉터가 아닌 경우 취약
+- 없음 (Phase 1 이슈 모두 해결)
 
-### 다음 작업 후보
-
-#### 단기 (Phase 1 마무리)
-1. **Persistent Browser Context** — 로그인 세션·캐시 유지, RequireJS 오류 해결
-2. **셀렉터 안정성 개선** — 녹화 시 fallback 셀렉터 다중 저장, 재실행 시 순차 시도
-
-#### 중기 (Phase 2)
-3. **사용자 인증** — JWT 기반, PM / Developer 역할 분리
-4. **대시보드** — 프로젝트별 PASS/FAIL 추이, 최근 실패 목록
-
-#### 장기 (Phase 3)
-5. **MCP 서버 노출** — Claude Code/Desktop에서 API 호출 가능
-6. **자연어 → 시나리오 변환** — Claude API 연동
+### 다음 작업 (Phase 3)
+1. **MCP 서버 노출** — Claude Code/Desktop에서 API 호출 가능 (`GET /api/projects`, `POST /api/.../runs` 등)
+2. **자연어 → 시나리오 변환** — Claude API 연동
+3. **OpenAPI 문서화** — 외부 클라이언트용
 
 ### 서버 실행 방법
 ```bash
@@ -33,6 +24,34 @@ docker compose up -d                  # DB
 cd backend && npm run dev             # 백엔드 :3001
 cd frontend && npm run dev            # 프론트 :5173
 ```
+
+### 개발 태스크 상세
+`docs/TASKS.md` 참고 — Phase별 완료/예정 항목 전체 기록됨
+
+---
+
+## 2026-05-07 — Session 5: Phase 1 마무리 + Phase 2 완성
+
+### 한 일
+
+#### Phase 1 마무리
+- [x] **Persistent Browser Context** — `chromium.launchPersistentContext()` 도입, `~/.e2e-test-tool/browser-profile`에 세션 저장. 런 전체에서 컨텍스트 하나 공유 → 케이스 간 로그인 세션 유지. RequireJS 오류 해결
+- [x] **셀렉터 fallback 전략** — `content.js`: `getSelectors()` 도입(ID → data-testid → name → aria-label → text → CSS, 최대 6개). `runner.ts`: `resolveLocator()` 헬퍼 추가, 각 후보 2초 타임아웃 순차 시도
+
+#### Phase 2 완성
+- [x] **사용자 인증(JWT)** — `@fastify/jwt` + `bcryptjs` 도입. POST /api/auth/register, /login, GET /me. 프론트 로그인 페이지 + `ProtectedRoute` + 토큰 자동 첨부 인터셉터 + 401 리다이렉트
+- [x] **대시보드** — GET /api/stats/dashboard (프로젝트별 최근 10회 집계 + 전체 FAIL 20건). 프론트 막대 차트 추이 카드 + 실패 목록 UI. 30초마다 자동 갱신
+- [x] **리뷰·승인 워크플로우** — `TestCaseStatus` enum (DRAFT/IN_REVIEW/APPROVED). PATCH /:id/status, 전환 규칙 서버 검증(PM만 APPROVED 가능). `StatusBadge` 컴포넌트, 프로젝트 상세에 리뷰 요청/승인/취소/재작업 버튼
+
+#### 관리 체계
+- [x] `docs/TASKS.md` 신규 생성 — Phase별 태스크 추적 (✅/🔄/⏳)
+- [x] `CLAUDE.md`에 TASKS.md 참조 지침 추가
+
+### 커밋 목록
+- `feat: Persistent Browser Context + 셀렉터 fallback 전략 적용`
+- `feat: 사용자 인증 (JWT) 구현`
+- `feat: 대시보드 구현 (PASS/FAIL 추이 + 최근 실패 목록)`
+- `feat: 리뷰·승인 워크플로우 구현 (DRAFT → IN_REVIEW → APPROVED)`
 
 ---
 
