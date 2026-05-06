@@ -1,13 +1,37 @@
 import { chromium } from "playwright";
+import type { BrowserContext, Page, Locator } from "playwright";
 import { prisma } from "../lib/prisma.js";
+import path from "path";
+import os from "os";
 
 type RecordingAction = {
   type: "CLICK" | "INPUT" | "NAVIGATE" | "SELECT" | "SCROLL" | "WAIT";
-  selector?: string | null;
+  selector?: string | string[] | null; // 신규 녹화: string[], 이전 녹화: string
   value?: string | null;
   url?: string | null;
   timestamp: number;
 };
+
+// 셀렉터 배열을 앞에서부터 순차 시도해 첫 번째로 보이는 요소를 반환
+// 각 fallback 후보는 짧은 타임아웃으로 시도하고, 마지막 후보만 원래 타임아웃 사용
+async function resolveLocator(page: Page, selector: string | string[] | null | undefined, timeout: number): Promise<Locator> {
+  const candidates = Array.isArray(selector) ? selector : selector ? [selector] : [];
+  if (candidates.length === 0) throw new Error("셀렉터 없음");
+
+  for (let i = 0; i < candidates.length; i++) {
+    const isLast = i === candidates.length - 1;
+    const waitTimeout = isLast ? timeout : 2000;
+    try {
+      const loc = page.locator(candidates[i]).first();
+      await loc.waitFor({ state: "visible", timeout: waitTimeout });
+      return loc;
+    } catch {
+      if (isLast) throw new Error(`요소를 찾을 수 없음 (시도한 셀렉터: ${candidates.join(", ")})`);
+    }
+  }
+
+  throw new Error("unreachable");
+}
 
 const ACTION_TIMEOUT = 10000;
 
@@ -20,23 +44,23 @@ const ACTION_DELAY: Record<string, number> = {
   WAIT: 0,
 };
 
-import type { Browser } from "playwright";
+// 쿠키·캐시·로컬스토리지를 디스크에 저장해 세션을 재사용
+const BROWSER_PROFILE_DIR = path.join(os.homedir(), ".e2e-test-tool", "browser-profile");
 
-// 실행 중인 TestRun 취소 플래그 + 브라우저 인스턴스
 const cancelFlags = new Map<string, boolean>();
-const runningBrowsers = new Map<string, Browser>();
+const runningContexts = new Map<string, BrowserContext>();
 
 export function requestCancel(testRunId: string) {
   cancelFlags.set(testRunId, true);
-  // 실행 중인 브라우저를 즉시 종료해서 현재 액션도 중단
-  const browser = runningBrowsers.get(testRunId);
-  if (browser) browser.close().catch(() => {});
+  const context = runningContexts.get(testRunId);
+  if (context) context.close().catch(() => {});
 }
 
 async function executeTestCase(
   testRunId: string,
   resultId: string,
-  testCaseId: string
+  testCaseId: string,
+  context: BrowserContext
 ): Promise<void> {
   const recording = await prisma.recording.findFirst({
     where: { testCaseId },
@@ -55,12 +79,8 @@ async function executeTestCase(
   const log: string[] = [];
   let status: "PASS" | "FAIL" = "PASS";
 
-  const browser = await chromium.launch({ headless: false, slowMo: 100 });
-  runningBrowsers.set(testRunId, browser);
-  const context = await browser.newContext();
   const page = await context.newPage();
 
-  // dialog 내용을 로그에 기록 후 accept
   page.on("dialog", async (dialog) => {
     log.push(`[DIALOG] type=${dialog.type()} message="${dialog.message()}"`);
     await dialog.accept().catch(() => {});
@@ -68,7 +88,6 @@ async function executeTestCase(
 
   try {
     for (const action of actions) {
-      // 취소 요청 확인
       if (cancelFlags.get(testRunId)) {
         log.push("⚠ 취소 요청으로 중단됨");
         status = "FAIL";
@@ -85,29 +104,26 @@ async function executeTestCase(
 
         case "CLICK": {
           if (!action.selector) break;
-          const clickTarget = page.locator(action.selector).first();
-          await clickTarget.waitFor({ state: "visible", timeout: ACTION_TIMEOUT });
+          const clickTarget = await resolveLocator(page, action.selector, ACTION_TIMEOUT);
           await clickTarget.click({ timeout: ACTION_TIMEOUT });
           await page.waitForLoadState("networkidle", { timeout: 3000 }).catch(() => {});
-          log.push(`✓ CLICK ${action.selector}`);
+          log.push(`✓ CLICK ${Array.isArray(action.selector) ? action.selector[0] : action.selector}`);
           break;
         }
 
         case "INPUT": {
           if (!action.selector) break;
-          const inputTarget = page.locator(action.selector).first();
-          await inputTarget.waitFor({ state: "visible", timeout: ACTION_TIMEOUT });
+          const inputTarget = await resolveLocator(page, action.selector, ACTION_TIMEOUT);
           await inputTarget.fill(action.value ?? "", { timeout: ACTION_TIMEOUT });
-          log.push(`✓ INPUT ${action.selector} = "${action.value ?? ""}"`);
+          log.push(`✓ INPUT ${Array.isArray(action.selector) ? action.selector[0] : action.selector} = "${action.value ?? ""}"`);
           break;
         }
 
         case "SELECT": {
           if (!action.selector) break;
-          const selectTarget = page.locator(action.selector).first();
-          await selectTarget.waitFor({ state: "visible", timeout: ACTION_TIMEOUT });
+          const selectTarget = await resolveLocator(page, action.selector, ACTION_TIMEOUT);
           await selectTarget.selectOption(action.value ?? "", { timeout: ACTION_TIMEOUT });
-          log.push(`✓ SELECT ${action.selector} = "${action.value ?? ""}"`);
+          log.push(`✓ SELECT ${Array.isArray(action.selector) ? action.selector[0] : action.selector} = "${action.value ?? ""}"`);
           break;
         }
 
@@ -131,20 +147,12 @@ async function executeTestCase(
     log.push(`✗ ERROR: ${message}`);
   }
 
-  runningBrowsers.delete(testRunId);
-
-  // 결과를 즉시 저장 (브라우저 닫기 전에)
   await prisma.testRunResult.update({
     where: { id: resultId },
     data: { status, log: log.join("\n") },
   });
 
-  // 브라우저는 사용자가 닫을 때까지 열어둠 (최대 5분), 결과와 무관
-  await Promise.race([
-    new Promise<void>((resolve) => browser.on("disconnected", () => resolve())),
-    new Promise<void>((resolve) => setTimeout(resolve, 5 * 60 * 1000)),
-  ]);
-  await browser.close().catch(() => {});
+  await page.close().catch(() => {});
 }
 
 export async function runTestSuite(testRunId: string): Promise<void> {
@@ -156,9 +164,28 @@ export async function runTestSuite(testRunId: string): Promise<void> {
   });
   if (!testRun) return;
 
-  for (const result of testRun.results) {
-    if (cancelFlags.get(testRunId)) break;
-    await executeTestCase(testRunId, result.id, result.testCaseId);
+  let context: BrowserContext | null = null;
+
+  try {
+    context = await chromium.launchPersistentContext(BROWSER_PROFILE_DIR, {
+      headless: false,
+      slowMo: 100,
+    });
+    runningContexts.set(testRunId, context);
+
+    for (const result of testRun.results) {
+      if (cancelFlags.get(testRunId)) break;
+      await executeTestCase(testRunId, result.id, result.testCaseId, context);
+    }
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    // 브라우저 실행 자체가 실패한 경우 모든 결과를 FAIL 처리
+    await prisma.testRunResult.updateMany({
+      where: { testRunId, status: "SKIPPED" },
+      data: { status: "FAIL", log: `브라우저 실행 오류: ${message}` },
+    });
+  } finally {
+    runningContexts.delete(testRunId);
   }
 
   const isCancelled = cancelFlags.get(testRunId) ?? false;
@@ -171,4 +198,13 @@ export async function runTestSuite(testRunId: string): Promise<void> {
       completedAt: new Date(),
     },
   });
+
+  // 실행 결과를 확인할 수 있도록 최대 5분간 브라우저 유지
+  if (context) {
+    await Promise.race([
+      new Promise<void>((resolve) => context!.on("close", () => resolve())),
+      new Promise<void>((resolve) => setTimeout(resolve, 5 * 60 * 1000)),
+    ]);
+    await context.close().catch(() => {});
+  }
 }
