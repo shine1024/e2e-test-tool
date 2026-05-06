@@ -190,6 +190,39 @@ export const recordingApi = {
   },
 };
 
+// --- Stats API ---
+
+export type RunSummary = {
+  id: string;
+  createdAt: string;
+  status: string;
+  passCount: number;
+  failCount: number;
+  totalCount: number;
+};
+
+export type ProjectStats = {
+  id: string;
+  name: string;
+  recentRuns: RunSummary[];
+};
+
+export type RecentFailure = {
+  id: string;
+  status: string;
+  log: string | null;
+  createdAt: string;
+  testCase: { id: string; title: string };
+  testRun: { id: string; createdAt: string; project: { id: string; name: string } };
+};
+
+export const statsApi = {
+  dashboard: async (): Promise<{ projects: ProjectStats[]; recentFailures: RecentFailure[] }> => {
+    const { data } = await api.get("/api/stats/dashboard");
+    return data;
+  },
+};
+
 // --- TestRun API ---
 
 export const testRunApi = {

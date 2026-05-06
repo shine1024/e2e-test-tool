@@ -1,10 +1,18 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { projectApi } from "../lib/api";
 
 export default function ProjectListPage() {
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const user = JSON.parse(localStorage.getItem("user") ?? "{}");
+
+  function logout() {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/login");
+  }
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
 
@@ -35,7 +43,16 @@ export default function ProjectListPage() {
 
   return (
     <div style={{ maxWidth: 720, margin: "40px auto", padding: "0 20px", fontFamily: "system-ui" }}>
-      <h1>E2E Test Tool</h1>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h1 style={{ margin: 0 }}>E2E Test Tool</h1>
+        <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
+          <Link to="/dashboard" style={{ fontSize: "0.875rem", color: "#3182ce", textDecoration: "none" }}>대시보드</Link>
+          <span style={{ fontSize: "0.875rem", color: "#555" }}>{user.name}</span>
+          <button onClick={logout} style={{ padding: "0.3rem 0.75rem", border: "1px solid #cbd5e0", borderRadius: "4px", background: "#fff", cursor: "pointer", fontSize: "0.875rem" }}>
+            로그아웃
+          </button>
+        </div>
+      </div>
 
       <section style={{ marginTop: 32 }}>
         <h2>새 프로젝트</h2>

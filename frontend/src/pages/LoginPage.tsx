@@ -25,7 +25,7 @@ export default function LoginPage() {
 
       localStorage.setItem("token", result.token);
       localStorage.setItem("user", JSON.stringify(result.user));
-      navigate("/projects");
+      navigate("/dashboard");
     } catch (err: any) {
       setError(err.response?.data?.error?.message ?? "오류가 발생했습니다");
     } finally {

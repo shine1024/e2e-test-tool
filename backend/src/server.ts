@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import jwt from "@fastify/jwt";
 import { authRouter } from "./routes/auth.js";
+import { statsRouter } from "./routes/stats.js";
 import { projectsRouter } from "./routes/projects.js";
 import { testCasesRouter } from "./routes/testCases.js";
 import { testRunsRouter } from "./routes/testRuns.js";
@@ -39,6 +40,7 @@ app.get("/health", async () => {
 });
 
 await app.register(authRouter, { prefix: "/api/auth" });
+await app.register(statsRouter, { prefix: "/api/stats" });
 await app.register(projectsRouter, { prefix: "/api/projects" });
 await app.register(testCasesRouter, { prefix: "/api/projects/:projectId/cases" });
 await app.register(testRunsRouter, { prefix: "/api/projects/:projectId/runs" });
