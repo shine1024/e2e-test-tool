@@ -1,6 +1,8 @@
 import "dotenv/config";
 import Fastify from "fastify";
 import cors from "@fastify/cors";
+import jwt from "@fastify/jwt";
+import { authRouter } from "./routes/auth.js";
 import { projectsRouter } from "./routes/projects.js";
 import { testCasesRouter } from "./routes/testCases.js";
 import { testRunsRouter } from "./routes/testRuns.js";
@@ -10,7 +12,6 @@ const app = Fastify({ logger: true });
 
 await app.register(cors, {
   origin: (origin, cb) => {
-    // 프론트엔드, Chrome Extension, curl 등 로컬 개발 도구 허용
     if (!origin || origin.startsWith("http://localhost") || origin.startsWith("chrome-extension://")) {
       cb(null, true);
     } else {
@@ -20,10 +21,24 @@ await app.register(cors, {
   methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
 });
 
+await app.register(jwt, {
+  secret: process.env.JWT_SECRET ?? "fallback-secret",
+});
+
+// authenticate 데코레이터 — preHandler로 사용
+app.decorate("authenticate", async (req: any, reply: any) => {
+  try {
+    await req.jwtVerify();
+  } catch {
+    reply.status(401).send({ error: { message: "인증이 필요합니다" } });
+  }
+});
+
 app.get("/health", async () => {
   return { status: "ok", timestamp: new Date().toISOString() };
 });
 
+await app.register(authRouter, { prefix: "/api/auth" });
 await app.register(projectsRouter, { prefix: "/api/projects" });
 await app.register(testCasesRouter, { prefix: "/api/projects/:projectId/cases" });
 await app.register(testRunsRouter, { prefix: "/api/projects/:projectId/runs" });

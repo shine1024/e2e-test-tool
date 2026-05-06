@@ -5,6 +5,52 @@ export const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+// 요청마다 localStorage의 토큰을 Authorization 헤더에 자동 첨부
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem("token");
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+// 401 응답 시 토큰 삭제 후 로그인 페이지로 이동
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      window.location.href = "/login";
+    }
+    return Promise.reject(err);
+  }
+);
+
+// --- Auth ---
+
+export type UserRole = "PM" | "DEVELOPER";
+
+export type AuthUser = {
+  id: string;
+  email: string;
+  name: string;
+  role: UserRole;
+};
+
+export const authApi = {
+  register: async (input: { email: string; name: string; password: string; role?: UserRole }) => {
+    const { data } = await api.post<{ token: string; user: AuthUser }>("/api/auth/register", input);
+    return data;
+  },
+  login: async (input: { email: string; password: string }) => {
+    const { data } = await api.post<{ token: string; user: AuthUser }>("/api/auth/login", input);
+    return data;
+  },
+  me: async (): Promise<AuthUser> => {
+    const { data } = await api.get("/api/auth/me");
+    return data;
+  },
+};
+
 // --- Types ---
 
 export type Priority = "LOW" | "MEDIUM" | "HIGH";

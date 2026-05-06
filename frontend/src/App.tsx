@@ -1,4 +1,6 @@
 import { Routes, Route, Navigate } from "react-router-dom";
+import ProtectedRoute from "./components/ProtectedRoute";
+import LoginPage from "./pages/LoginPage";
 import ProjectListPage from "./pages/ProjectListPage";
 import ProjectDetailPage from "./pages/ProjectDetailPage";
 import TestCaseDetailPage from "./pages/TestCaseDetailPage";
@@ -7,11 +9,12 @@ import TestRunDetailPage from "./pages/TestRunDetailPage";
 export default function App() {
   return (
     <Routes>
+      <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<Navigate to="/projects" replace />} />
-      <Route path="/projects" element={<ProjectListPage />} />
-      <Route path="/projects/:id" element={<ProjectDetailPage />} />
-      <Route path="/projects/:id/cases/:caseId" element={<TestCaseDetailPage />} />
-      <Route path="/projects/:id/runs/:runId" element={<TestRunDetailPage />} />
+      <Route path="/projects" element={<ProtectedRoute><ProjectListPage /></ProtectedRoute>} />
+      <Route path="/projects/:id" element={<ProtectedRoute><ProjectDetailPage /></ProtectedRoute>} />
+      <Route path="/projects/:id/cases/:caseId" element={<ProtectedRoute><TestCaseDetailPage /></ProtectedRoute>} />
+      <Route path="/projects/:id/runs/:runId" element={<ProtectedRoute><TestRunDetailPage /></ProtectedRoute>} />
     </Routes>
   );
 }

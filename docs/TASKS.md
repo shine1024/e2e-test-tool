@@ -72,8 +72,8 @@
 
 | 상태 | 항목 | 비고 |
 |---|---|---|
-| ⏳ | 사용자 인증 (JWT) | User 모델은 이미 존재 |
-| ⏳ | 역할 분리 (PM / Developer) 권한 미들웨어 | |
+| ✅ | 사용자 인증 (JWT) — register / login / me API + 프론트 로그인 페이지 | 2026-05-07 |
+| ✅ | 역할 분리 (PM / Developer) — UserRole enum + JWT payload에 role 포함 | 2026-05-07 |
 | ⏳ | 대시보드 — 프로젝트별 PASS/FAIL 추이 | |
 | ⏳ | 대시보드 — 최근 실패 목록 | |
 | ⏳ | 리뷰·승인 워크플로우 | |
