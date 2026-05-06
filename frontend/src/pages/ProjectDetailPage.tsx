@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { projectApi, testCaseApi, testRunApi, type Priority, type RunStatus } from "../lib/api";
+import { projectApi, testCaseApi, testRunApi, type Priority, type RunStatus, type TestCaseStatus } from "../lib/api";
+import StatusBadge from "../components/StatusBadge";
 
 const PRIORITY_LABEL: Record<Priority, string> = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
 const PRIORITY_COLOR: Record<Priority, string> = { LOW: "#888", MEDIUM: "#f90", HIGH: "#e00" };
@@ -46,6 +47,15 @@ export default function ProjectDetailPage() {
     mutationFn: (caseId: string) => testCaseApi.remove(id!, caseId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["project", id] }),
   });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ caseId, status }: { caseId: string; status: TestCaseStatus }) =>
+      testCaseApi.updateStatus(id!, caseId, status),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["project", id] }),
+  });
+
+  const user = JSON.parse(localStorage.getItem("user") ?? "{}");
+  const isPM = user.role === "PM";
 
   const deleteProjectMutation = useMutation({
     mutationFn: () => projectApi.remove(id!),
@@ -150,20 +160,57 @@ export default function ProjectDetailPage() {
                   style={{ cursor: "pointer" }}
                 />
                 <div>
-                  <Link to={`/projects/${id}/cases/${tc.id}`} style={{ fontWeight: "bold" }}>{tc.title}</Link>
-                  <div style={{ marginTop: 4 }}>
-                    <span style={{ fontSize: 12, color: PRIORITY_COLOR[tc.priority], border: `1px solid ${PRIORITY_COLOR[tc.priority]}`, borderRadius: 3, padding: "1px 6px" }}>
-                      {PRIORITY_LABEL[tc.priority]}
-                    </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                    <Link to={`/projects/${id}/cases/${tc.id}`} style={{ fontWeight: "bold" }}>{tc.title}</Link>
+                    <StatusBadge status={tc.status} />
                   </div>
+                  <span style={{ fontSize: 12, color: PRIORITY_COLOR[tc.priority], border: `1px solid ${PRIORITY_COLOR[tc.priority]}`, borderRadius: 3, padding: "1px 6px" }}>
+                    {PRIORITY_LABEL[tc.priority]}
+                  </span>
                 </div>
               </div>
-              <button
-                onClick={() => { if (confirm(`"${tc.title}"을 삭제할까요?`)) deleteCaseMutation.mutate(tc.id); }}
-                style={{ padding: "4px 10px", fontSize: 12, color: "#e00", border: "1px solid #e00", borderRadius: 4, cursor: "pointer", background: "none" }}
-              >
-                삭제
-              </button>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                {tc.status === "DRAFT" && (
+                  <button
+                    onClick={() => updateStatusMutation.mutate({ caseId: tc.id, status: "IN_REVIEW" })}
+                    style={{ padding: "4px 10px", fontSize: 12, color: "#2b6cb0", border: "1px solid #2b6cb0", borderRadius: 4, cursor: "pointer", background: "none" }}
+                  >
+                    리뷰 요청
+                  </button>
+                )}
+                {tc.status === "IN_REVIEW" && (
+                  <>
+                    {isPM && (
+                      <button
+                        onClick={() => updateStatusMutation.mutate({ caseId: tc.id, status: "APPROVED" })}
+                        style={{ padding: "4px 10px", fontSize: 12, color: "#276749", border: "1px solid #276749", borderRadius: 4, cursor: "pointer", background: "none" }}
+                      >
+                        승인
+                      </button>
+                    )}
+                    <button
+                      onClick={() => updateStatusMutation.mutate({ caseId: tc.id, status: "DRAFT" })}
+                      style={{ padding: "4px 10px", fontSize: 12, color: "#888", border: "1px solid #888", borderRadius: 4, cursor: "pointer", background: "none" }}
+                    >
+                      취소
+                    </button>
+                  </>
+                )}
+                {tc.status === "APPROVED" && isPM && (
+                  <button
+                    onClick={() => updateStatusMutation.mutate({ caseId: tc.id, status: "DRAFT" })}
+                    style={{ padding: "4px 10px", fontSize: 12, color: "#888", border: "1px solid #888", borderRadius: 4, cursor: "pointer", background: "none" }}
+                  >
+                    재작업
+                  </button>
+                )}
+                <button
+                  onClick={() => { if (confirm(`"${tc.title}"을 삭제할까요?`)) deleteCaseMutation.mutate(tc.id); }}
+                  style={{ padding: "4px 10px", fontSize: 12, color: "#e00", border: "1px solid #e00", borderRadius: 4, cursor: "pointer", background: "none" }}
+                >
+                  삭제
+                </button>
+              </div>
             </li>
           ))}
         </ul>

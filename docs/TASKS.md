@@ -76,7 +76,7 @@
 | ✅ | 역할 분리 (PM / Developer) — UserRole enum + JWT payload에 role 포함 | 2026-05-07 |
 | ✅ | 대시보드 — 프로젝트별 PASS/FAIL 추이 (막대 차트) | 2026-05-07 |
 | ✅ | 대시보드 — 최근 실패 목록 (최대 20건) | 2026-05-07 |
-| ⏳ | 리뷰·승인 워크플로우 | |
+| ✅ | 리뷰·승인 워크플로우 — TestCase 상태 (DRAFT→IN_REVIEW→APPROVED), PM만 승인 | 2026-05-07 |
 
 ---
 

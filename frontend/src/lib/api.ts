@@ -55,6 +55,7 @@ export const authApi = {
 
 export type Priority = "LOW" | "MEDIUM" | "HIGH";
 export type RunStatus = "PASS" | "FAIL" | "BLOCKED" | "SKIPPED";
+export type TestCaseStatus = "DRAFT" | "IN_REVIEW" | "APPROVED";
 
 export type Project = {
   id: string;
@@ -71,6 +72,7 @@ export type TestCase = {
   precondition: string | null;
   expectedResult: string | null;
   priority: Priority;
+  status: TestCaseStatus;
   projectId: string;
   createdAt: string;
   updatedAt: string;
@@ -160,6 +162,10 @@ export const testCaseApi = {
   },
   remove: async (projectId: string, id: string): Promise<void> => {
     await api.delete(`/api/projects/${projectId}/cases/${id}`);
+  },
+  updateStatus: async (projectId: string, id: string, status: TestCaseStatus): Promise<TestCase> => {
+    const { data } = await api.patch(`/api/projects/${projectId}/cases/${id}/status`, { status });
+    return data.testCase;
   },
 };
 

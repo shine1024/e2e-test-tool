@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { testCaseApi, recordingApi, type Priority, type RecordingAction } from "../lib/api";
+import StatusBadge from "../components/StatusBadge";
 
 const PRIORITY_LABEL: Record<Priority, string> = { LOW: "낮음", MEDIUM: "보통", HIGH: "높음" };
 const PRIORITY_COLOR: Record<Priority, string> = { LOW: "#888", MEDIUM: "#f90", HIGH: "#e00" };
@@ -81,9 +82,12 @@ export default function TestCaseDetailPage() {
       <Link to={`/projects/${id}`} style={{ color: "#666", fontSize: 14 }}>← 프로젝트로</Link>
 
       <div style={{ marginTop: 16 }}>
-        <h1 style={{ margin: 0 }}>{testCase.title}</h1>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+          <h1 style={{ margin: 0 }}>{testCase.title}</h1>
+          <StatusBadge status={testCase.status} />
+        </div>
         <span style={{
-          display: "inline-block", marginTop: 8, fontSize: 12,
+          display: "inline-block", fontSize: 12,
           color: PRIORITY_COLOR[testCase.priority],
           border: `1px solid ${PRIORITY_COLOR[testCase.priority]}`,
           borderRadius: 3, padding: "2px 8px",

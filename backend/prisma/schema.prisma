@@ -23,6 +23,7 @@ model TestCase {
   precondition   String?
   expectedResult String?
   priority       Priority        @default(MEDIUM)
+  status         TestCaseStatus  @default(DRAFT)
   projectId      String
   project        Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
   createdAt      DateTime        @default(now())
@@ -86,6 +87,12 @@ enum Priority {
   LOW
   MEDIUM
   HIGH
+}
+
+enum TestCaseStatus {
+  DRAFT
+  IN_REVIEW
+  APPROVED
 }
 
 enum ActionType {
