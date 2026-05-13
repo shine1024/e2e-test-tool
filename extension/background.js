@@ -41,12 +41,26 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       break;
 
     case "START_RECORDING": {
-      state = { isRecording: true, projectId: msg.projectId, caseId: msg.caseId, actions: [] };
+      state = { isRecording: true, projectId: msg.projectId, caseId: msg.caseId, actions: [], recordingStartTime: Date.now() };
       chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
         const tabId = tabs[0]?.id;
         if (tabId) sendToContentScript(tabId, { type: "START_RECORDING" });
       });
       sendResponse({ ok: true });
+      break;
+    }
+
+    // 툴바에서 직접 시작 — 프로젝트/케이스 없이 시작
+    case "START_RECORDING_TOOLBAR": {
+      state = { isRecording: true, projectId: null, caseId: null, actions: [], recordingStartTime: Date.now() };
+      sendResponse({ ok: true });
+      break;
+    }
+
+    // 툴바에서 정지 — content script로 역전송 없이 state만 업데이트
+    case "STOP_RECORDING_TOOLBAR": {
+      state.isRecording = false;
+      sendResponse({ ok: true, actions: state.actions });
       break;
     }
 
@@ -67,7 +81,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
       break;
 
     case "SAVE_RECORDING": {
-      const { projectId, caseId, actions } = state;
+      // 툴바에서 저장 시 message에 projectId/caseId 포함 → state보다 우선
+      const projectId = msg.projectId || state.projectId;
+      const caseId    = msg.caseId    || state.caseId;
+      const { actions } = state;
       if (!projectId || !caseId || actions.length === 0) {
         sendResponse({ ok: false, error: "저장할 데이터가 없습니다." });
         break;
@@ -81,7 +98,11 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
           if (!res.ok) return res.json().then((e) => Promise.reject(e));
           return res.json();
         })
-        .then((data) => sendResponse({ ok: true, recording: data.recording }))
+        .then((data) => {
+          state.actions = [];
+          state.isRecording = false;
+          sendResponse({ ok: true, recording: data.recording });
+        })
         .catch((err) => sendResponse({ ok: false, error: err?.error?.message ?? err?.message ?? "저장 실패" }));
       return true;
     }
