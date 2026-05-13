@@ -84,9 +84,9 @@
 
 | 상태 | 항목 | 비고 |
 |---|---|---|
-| ⏳ | MCP 서버 노출 — Claude Code/Desktop에서 API 호출 가능 | |
+| ✅ | OpenAPI 문서화 — Swagger UI (`/docs`) | 2026-05-07 |
+| ✅ | MCP 서버 노출 — Claude Code에서 10개 도구로 API 호출 가능 | 2026-05-07 |
 | ⏳ | 자연어 → 시나리오 변환 (Claude API 연동) | |
-| ⏳ | OpenAPI 문서화 | |
 
 ---
 
