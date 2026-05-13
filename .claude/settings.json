@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "e2e-test-tool": {
+      "command": "npx",
+      "args": ["tsx", "/Users/shine/DevWorkspace/e2e-test-tool/mcp/src/index.ts"],
+      "env": {
+        "E2E_API_URL": "http://localhost:3001"
+      }
+    }
+  }
+}
