@@ -2,11 +2,80 @@ import type { FastifyPluginAsync } from "fastify";
 import { prisma } from "../lib/prisma.js";
 
 export const statsRouter: FastifyPluginAsync = async (app) => {
-  // GET /api/stats/dashboard
-  // 프로젝트별 최근 10회 실행 추이 + 전체 최근 실패 20건
-  app.get("/dashboard", { preHandler: [app.authenticate] }, async () => {
+  app.get("/dashboard", {
+    schema: {
+      tags: ["Stats"],
+      summary: "대시보드 — 프로젝트별 실행 추이 + 최근 실패 목록",
+      description: "프로젝트별 최근 10회 실행의 PASS/FAIL 집계와 전체 최근 실패 20건을 반환합니다.",
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            projects: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  name: { type: "string" },
+                  recentRuns: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        status: { type: "string" },
+                        passCount: { type: "integer" },
+                        failCount: { type: "integer" },
+                        totalCount: { type: "integer" },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            recentFailures: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    id: { type: "string" },
+                    status: { type: "string" },
+                    log: { type: "string", nullable: true },
+                    createdAt: { type: "string", format: "date-time" },
+                    testCase: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        title: { type: "string" },
+                      },
+                    },
+                    testRun: {
+                      type: "object",
+                      properties: {
+                        id: { type: "string" },
+                        createdAt: { type: "string", format: "date-time" },
+                        project: {
+                          type: "object",
+                          properties: {
+                            id: { type: "string" },
+                            name: { type: "string" },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+          },
+        },
+      },
+    },
+    preHandler: [app.authenticate],
+  }, async () => {
     const [projects, recentFailures] = await Promise.all([
-      // 프로젝트마다 최근 10회 TestRun + 결과 집계
       prisma.project.findMany({
         orderBy: { createdAt: "asc" },
         select: {
@@ -20,15 +89,12 @@ export const statsRouter: FastifyPluginAsync = async (app) => {
               id: true,
               createdAt: true,
               status: true,
-              results: {
-                select: { status: true },
-              },
+              results: { select: { status: true } },
             },
           },
         },
       }),
 
-      // 전체 최근 FAIL 결과 20건
       prisma.testRunResult.findMany({
         where: { status: "FAIL" },
         orderBy: { createdAt: "desc" },
@@ -50,7 +116,6 @@ export const statsRouter: FastifyPluginAsync = async (app) => {
       }),
     ]);
 
-    // 각 TestRun의 결과를 PASS/FAIL/기타로 집계
     const projectStats = projects.map((p) => ({
       id: p.id,
       name: p.name,
@@ -61,7 +126,7 @@ export const statsRouter: FastifyPluginAsync = async (app) => {
         passCount: run.results.filter((r) => r.status === "PASS").length,
         failCount: run.results.filter((r) => r.status === "FAIL").length,
         totalCount: run.results.length,
-      })).reverse(), // 오래된 것부터 정렬해 차트 시간축 맞춤
+      })).reverse(),
     }));
 
     return { projects: projectStats, recentFailures };

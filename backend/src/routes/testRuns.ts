@@ -8,12 +8,39 @@ const CreateTestRunSchema = z.object({
   testCaseIds: z.array(z.string()).min(1, "실행할 테스트 케이스를 하나 이상 선택하세요."),
 });
 
+const RunObj = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    projectId: { type: "string" },
+    status: { type: "string", enum: ["RUNNING", "DONE", "CANCELLED"] },
+    createdAt: { type: "string", format: "date-time" },
+  },
+} as const;
+
+const ResultObj = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    testCaseId: { type: "string" },
+    testRunId: { type: "string" },
+    status: { type: "string", enum: ["PASS", "FAIL", "BLOCKED", "SKIPPED"] },
+    log: { type: "string", nullable: true },
+    createdAt: { type: "string", format: "date-time" },
+  },
+} as const;
+
 export const testRunsRouter: FastifyPluginAsync = async (app) => {
-  // GET /api/projects/:projectId/runs
-  app.get<{ Params: { projectId: string } }>("/", async (req, reply) => {
+  app.get<{ Params: { projectId: string } }>("/", {
+    schema: {
+      tags: ["TestRuns"],
+      summary: "테스트 실행 목록 조회",
+      params: { type: "object", properties: { projectId: { type: "string" } } },
+      response: { 200: { type: "object", properties: { testRuns: { type: "array", items: RunObj } } } },
+    },
+  }, async (req, reply) => {
     const project = await prisma.project.findUnique({ where: { id: req.params.projectId } });
     if (!project) return sendError(reply, 404, "프로젝트를 찾을 수 없습니다.");
-
     const testRuns = await prisma.testRun.findMany({
       where: { projectId: req.params.projectId },
       orderBy: { createdAt: "desc" },
@@ -25,8 +52,23 @@ export const testRunsRouter: FastifyPluginAsync = async (app) => {
     return reply.send({ testRuns });
   });
 
-  // GET /api/projects/:projectId/runs/:id
-  app.get<{ Params: { projectId: string; id: string } }>("/:id", async (req, reply) => {
+  app.get<{ Params: { projectId: string; id: string } }>("/:id", {
+    schema: {
+      tags: ["TestRuns"],
+      summary: "테스트 실행 상세 조회 (결과 포함)",
+      params: { type: "object", properties: { projectId: { type: "string" }, id: { type: "string" } } },
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            testRun: {
+              allOf: [RunObj, { type: "object", properties: { results: { type: "array", items: ResultObj } } }],
+            },
+          },
+        },
+      },
+    },
+  }, async (req, reply) => {
     const testRun = await prisma.testRun.findFirst({
       where: { id: req.params.id, projectId: req.params.projectId },
       include: {
@@ -40,8 +82,22 @@ export const testRunsRouter: FastifyPluginAsync = async (app) => {
     return reply.send({ testRun });
   });
 
-  // POST /api/projects/:projectId/runs — TestRun 생성 후 비동기 실행
-  app.post<{ Params: { projectId: string } }>("/", async (req, reply) => {
+  app.post<{ Params: { projectId: string } }>("/", {
+    schema: {
+      tags: ["TestRuns"],
+      summary: "테스트 실행 시작",
+      description: "선택한 테스트 케이스를 Playwright로 비동기 실행합니다.",
+      params: { type: "object", properties: { projectId: { type: "string" } } },
+      body: {
+        type: "object",
+        required: ["testCaseIds"],
+        properties: {
+          testCaseIds: { type: "array", items: { type: "string" }, minItems: 1 },
+        },
+      },
+      response: { 201: { type: "object", properties: { testRun: RunObj } } },
+    },
+  }, async (req, reply) => {
     const project = await prisma.project.findUnique({ where: { id: req.params.projectId } });
     if (!project) return sendError(reply, 404, "프로젝트를 찾을 수 없습니다.");
 
@@ -59,14 +115,11 @@ export const testRunsRouter: FastifyPluginAsync = async (app) => {
     const testRun = await prisma.testRun.create({
       data: {
         projectId: req.params.projectId,
-        results: {
-          create: testCaseIds.map((testCaseId) => ({ testCaseId, status: "SKIPPED" })),
-        },
+        results: { create: testCaseIds.map((testCaseId) => ({ testCaseId, status: "SKIPPED" })) },
       },
       include: { results: true },
     });
 
-    // 비동기 실행 — HTTP 응답을 막지 않음
     setImmediate(() => {
       runTestSuite(testRun.id).catch((err) => {
         console.error(`TestRun ${testRun.id} 실행 오류:`, err);
@@ -76,27 +129,53 @@ export const testRunsRouter: FastifyPluginAsync = async (app) => {
     return reply.status(201).send({ testRun });
   });
 
-  // POST /api/projects/:projectId/runs/:id/cancel
-  app.post<{ Params: { projectId: string; id: string } }>("/:id/cancel", async (req, reply) => {
+  app.post<{ Params: { projectId: string; id: string } }>("/:id/cancel", {
+    schema: {
+      tags: ["TestRuns"],
+      summary: "테스트 실행 취소",
+      params: { type: "object", properties: { projectId: { type: "string" }, id: { type: "string" } } },
+      response: { 200: { type: "object", properties: { ok: { type: "boolean" } } } },
+    },
+  }, async (req, reply) => {
     const testRun = await prisma.testRun.findFirst({
       where: { id: req.params.id, projectId: req.params.projectId },
     });
     if (!testRun) return sendError(reply, 404, "테스트 실행을 찾을 수 없습니다.");
     if (testRun.status !== "RUNNING") return sendError(reply, 400, "실행 중인 테스트만 취소할 수 있습니다.");
-
     requestCancel(req.params.id);
     return reply.send({ ok: true });
   });
 
-  // PATCH /api/projects/:projectId/runs/:runId/results/:resultId
   app.patch<{ Params: { projectId: string; runId: string; resultId: string } }>(
     "/:runId/results/:resultId",
+    {
+      schema: {
+        tags: ["TestRuns"],
+        summary: "실행 결과 수동 업데이트",
+        params: {
+          type: "object",
+          properties: {
+            projectId: { type: "string" },
+            runId: { type: "string" },
+            resultId: { type: "string" },
+          },
+        },
+        body: {
+          type: "object",
+          required: ["status"],
+          properties: {
+            status: { type: "string", enum: ["PASS", "FAIL", "BLOCKED", "SKIPPED"] },
+            log: { type: "string" },
+          },
+        },
+        response: { 200: { type: "object", properties: { result: ResultObj } } },
+      },
+    },
     async (req, reply) => {
       const UpdateResultSchema = z.object({
         status: z.enum(["PASS", "FAIL", "BLOCKED", "SKIPPED"]),
         log: z.string().optional(),
       });
-
       const result = UpdateResultSchema.safeParse(req.body);
       if (!result.success) return handleZodError(reply, result.error);
 

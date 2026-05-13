@@ -16,8 +16,42 @@ const LoginSchema = z.object({
   password: z.string().min(1),
 });
 
+const UserObj = {
+  type: "object",
+  properties: {
+    id: { type: "string" },
+    email: { type: "string" },
+    name: { type: "string" },
+    role: { type: "string", enum: ["PM", "DEVELOPER"] },
+  },
+} as const;
+
+const AuthResponse = {
+  type: "object",
+  properties: {
+    token: { type: "string", description: "JWT Bearer 토큰" },
+    user: UserObj,
+  },
+} as const;
+
 export const authRouter: FastifyPluginAsync = async (app) => {
-  app.post("/register", async (req, reply) => {
+  app.post("/register", {
+    schema: {
+      tags: ["Auth"],
+      summary: "회원가입",
+      body: {
+        type: "object",
+        required: ["email", "name", "password"],
+        properties: {
+          email: { type: "string", format: "email" },
+          name: { type: "string", minLength: 1 },
+          password: { type: "string", minLength: 6 },
+          role: { type: "string", enum: ["PM", "DEVELOPER"] },
+        },
+      },
+      response: { 201: AuthResponse },
+    },
+  }, async (req, reply) => {
     const body = RegisterSchema.safeParse(req.body);
     if (!body.success) return badRequest(reply, body.error.issues[0].message);
 
@@ -38,7 +72,21 @@ export const authRouter: FastifyPluginAsync = async (app) => {
     return reply.code(201).send({ token, user: { id: user.id, email: user.email, name: user.name, role: user.role } });
   });
 
-  app.post("/login", async (req, reply) => {
+  app.post("/login", {
+    schema: {
+      tags: ["Auth"],
+      summary: "로그인 (JWT 토큰 발급)",
+      body: {
+        type: "object",
+        required: ["email", "password"],
+        properties: {
+          email: { type: "string", format: "email" },
+          password: { type: "string", minLength: 1 },
+        },
+      },
+      response: { 200: AuthResponse },
+    },
+  }, async (req, reply) => {
     const body = LoginSchema.safeParse(req.body);
     if (!body.success) return badRequest(reply, body.error.issues[0].message);
 
@@ -52,8 +100,15 @@ export const authRouter: FastifyPluginAsync = async (app) => {
     return { token, user: { id: user.id, email: user.email, name: user.name, role: user.role } };
   });
 
-  // 토큰 유효성 확인 + 현재 유저 정보 반환
-  app.get("/me", { preHandler: [app.authenticate] }, async (req) => {
+  app.get("/me", {
+    schema: {
+      tags: ["Auth"],
+      summary: "현재 로그인 유저 정보",
+      security: [{ bearerAuth: [] }],
+      response: { 200: UserObj },
+    },
+    preHandler: [app.authenticate],
+  }, async (req) => {
     const user = await prisma.user.findUnique({
       where: { id: (req.user as { sub: string }).sub },
       select: { id: true, email: true, name: true, role: true },

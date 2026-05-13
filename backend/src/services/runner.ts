@@ -79,7 +79,10 @@ async function executeTestCase(
   const log: string[] = [];
   let status: "PASS" | "FAIL" = "PASS";
 
-  const page = await context.newPage();
+  // 브라우저 최초 실행 시 생기는 about:blank 탭을 재사용하고, 이후엔 새 탭 생성
+  const existingPages = context.pages();
+  const blankPage = existingPages.find((p) => p.url() === "about:blank");
+  const page = blankPage ?? await context.newPage();
 
   page.on("dialog", async (dialog) => {
     log.push(`[DIALOG] type=${dialog.type()} message="${dialog.message()}"`);
